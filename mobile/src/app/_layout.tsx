@@ -31,7 +31,7 @@ function Screens() {
       <Stack.Screen name="group/[id]/index" options={{ title: "" }} />
       <Stack.Screen name="group/[id]/expense" options={{ title: "Group expense" }} />
       <Stack.Screen name="group/[id]/pay" options={{ title: "Settle up" }} />
-      <Stack.Screen name="group/[id]/people" options={{ title: "Group members" }} />
+      <Stack.Screen name="group/[id]/people" options={{ title: "Edit group" }} />
     </Stack>
   );
 }
