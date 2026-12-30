@@ -71,7 +71,6 @@ const MONEY = /(?<![\d.,])(?:₹|rs\.?|inr)?\s*(-?\d{1,3}(?:,\d{2,3})+(?:\.\d{1,
 type Found = { value: number; index: number; end: number; hasPaise: boolean };
 
 function numbersIn(row: string): Found[] {
-  // Undo two common misreads: a space inside "120. 00", and O for 0.
   return [...row.matchAll(MONEY)].map((m) => ({
     value: Number(m[1]!.replace(/,/g, "")),
     index: m.index,
@@ -80,10 +79,15 @@ function numbersIn(row: string): Found[] {
   }));
 }
 
+/** Undoes common misreads: a space inside "120. 00", O for 0 and the other way round. */
 const clean = (row: string) =>
   row
     .replace(/(\d)\s*[.,]\s+(\d{2})(?!\d)/g, "$1.$2")
     .replace(/(?<=[\d.,])[oO](?=[\d.,oO]|\b)/g, "0")
+    .replace(/(?<=\d)O(?=(ML|GM?|KG)\b)/g, "0") // 50OML
+    .replace(/(?<=\p{L}{3})0(?=\p{L}|\s|$)/gu, "o") // SHAMPO0
+    // ML Kit reads ₹ as F, among others. Only when it touches a price that ends the row.
+    .replace(/(^|\s)[FRZ{<*?](?=\d[\d,]*(\.\d{1,2})?\s*(\/-)?\s*$)/, "$1₹")
     .replace(/[|]/g, " ");
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -152,6 +156,7 @@ function readItem(row: string): { name: string; amount: number } | null {
     if (letterCount(between.replace(/\b(x|nos?|pcs?|kgs?|gm?|ltrs?|l|ml|rs|inr)\b/gi, "")) > 0) break;
     const unitGlued = /^(kgs?|gms?|g|ml|l|ltr)\b/i.test(row.slice(n.end));
     if (unitGlued && !n.hasPaise) break; // "Atta 5kg" is part of the name
+    if (/\p{L}\d/u.test(row.slice(n.index - 1, n.index + 1))) break; // so is "Vitamin B12"
     nameEnd = n.index;
   }
   const name = tidyName(row.slice(0, nameEnd).replace(/\s(x|@|rs\.?|₹)\s*$/i, ""));

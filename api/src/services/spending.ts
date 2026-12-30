@@ -1,4 +1,4 @@
-import { buildCategoriser } from "../domain/categorise";
+import { suggestForBill } from "../domain/categorise";
 import { checkBill, checkSaved, type PaidGroupExpense } from "../domain/checks";
 import { buildDashboard, type Entry } from "../domain/dashboard";
 import { monthOf, today } from "../domain/dates";
@@ -24,11 +24,8 @@ export async function listSpends(store: Store, memberId: string, month: string |
 
 function spendFields(body: unknown, history: Spend[]) {
   const input = parse(spendInput, body);
-  const suggest = buildCategoriser(history);
-  const items = input.items.map((i) => ({
-    ...i,
-    category: i.category ?? suggest(i.name, input.merchant).category,
-  }));
+  const suggestions = suggestForBill(history, input.items, input.merchant);
+  const items = input.items.map((item, i) => ({ ...item, category: item.category ?? suggestions[i]!.category }));
   const paise = sum(items.map((i) => toPaise(i.amount)));
   if (paise <= 0) throw badRequest("The bill total must be more than zero");
   return { ...input, items, amount: toRupees(paise) };
@@ -93,14 +90,11 @@ export async function checkSpend(store: Store, memberId: string, body: unknown) 
   const { members, spends, groups, expenses } = await store.read("members", "spends", "groups", "expenses");
   if (!members.some((m) => m.id === memberId)) throw notFound("Person");
   const history = spends.filter((s) => s.memberId === memberId);
-  const suggest = buildCategoriser(history);
-  const items = input.items.map((i) => ({
-    ...i,
-    category: i.category ?? suggest(i.name, input.merchant).category,
-  }));
+  const suggestions = suggestForBill(history, input.items, input.merchant);
+  const items = input.items.map((item, i) => ({ ...item, category: item.category ?? suggestions[i]!.category }));
   const bill = { ...input, items, amount: toRupees(sum(items.map((i) => toPaise(i.amount)))) };
   return {
-    suggestions: input.items.map((i) => suggest(i.name, input.merchant)),
+    suggestions,
     checks: checkBill(bill, history, paidInGroups(memberId, groups, expenses), today()),
   };
 }

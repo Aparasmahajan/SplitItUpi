@@ -53,6 +53,26 @@ function fromKeywords(text: string): Category | null {
 
 export type Suggestion = { category: Category; from: "history" | "keyword" | "none" };
 
+/** Lines that belong to the whole bill rather than being something bought. */
+const BILL_LINE = /^(taxes and charges|round off|discount|not itemised)$/i;
+
+/** Suggests a category per item. Tax and discount lines follow the biggest item on the bill. */
+export function suggestForBill(
+  history: Spend[],
+  items: { name: string; amount: number; category?: Category }[],
+  merchant: string,
+): Suggestion[] {
+  const suggest = buildCategoriser(history);
+  const found = items.map((i) => suggest(i.name, merchant));
+  let main = -1;
+  items.forEach((item, i) => {
+    if (!BILL_LINE.test(item.name) && (main < 0 || item.amount > items[main]!.amount)) main = i;
+  });
+  if (main < 0) return found;
+  const category = items[main]!.category ?? found[main]!.category;
+  return found.map((s, i) => (BILL_LINE.test(items[i]!.name) ? { category, from: found[main]!.from } : s));
+}
+
 /** Learns from what this person chose before, then falls back to the word list. */
 export function buildCategoriser(history: Spend[]) {
   const byItem = new Map<string, Category>();

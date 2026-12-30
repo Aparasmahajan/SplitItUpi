@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCategoriser, itemKey } from "@/domain/categorise";
+import { buildCategoriser, itemKey, suggestForBill } from "@/domain/categorise";
 import { checkBill, checkSaved } from "@/domain/checks";
 import { buildDashboard, type Entry } from "@/domain/dashboard";
 import type { Category, Spend } from "@/types";
@@ -27,6 +27,10 @@ describe("categories", () => {
 
   it("uses the shop when the item says nothing", () => {
     expect(suggest("Item 4471", "Apollo Pharmacy")).toEqual({ category: "Health", from: "keyword" });
+  });
+  it("puts tax with the biggest item, not in Other", () => {
+    const items = [{ name: "Taxes and charges", amount: 88 }, { name: "Shampoo", amount: 50 }, { name: "Butter Naan", amount: 200 }];
+    expect(suggestForBill([], items, "").map((s) => s.category)).toEqual(["Eating out", "Personal care", "Eating out"]);
   });
   it("prefers what this person chose last time", () => {
     const learned = buildCategoriser([

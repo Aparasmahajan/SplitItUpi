@@ -94,6 +94,7 @@ export function SpendForm({ spend, startWithScan }: { spend?: Spend; startWithSc
 
   /* Filling the form from a slip or a sentence */
 
+  const filledFromSlip = useRef(false);
   const scan = useCallback(async (from: "camera" | "library") => {
     setSheet(null);
     setError(null);
@@ -104,7 +105,16 @@ export function SpendForm({ spend, startWithScan }: { spend?: Spend; startWithSc
       if (!uri) return;
       setSlip({ uri, isNew: true });
       setBusy("reading");
+      // Nothing from an earlier photo may stay behind if this one can't be read.
+      if (filledFromSlip.current) {
+        filledFromSlip.current = false;
+        setLines([line()]);
+        setMerchant("");
+        setDate(today());
+        setSlipTotal(null);
+      }
       const read = await readSlip(uri);
+      filledFromSlip.current = true;
       if (read.items.length) setLines(read.items.map((i) => line(i.name, i.amount)));
       if (read.merchant) setMerchant(read.merchant);
       if (read.date) setDate(read.date);
