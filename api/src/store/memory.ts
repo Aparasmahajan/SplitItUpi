@@ -5,9 +5,8 @@ type Data = { [K in TableName]: Tables[K][] };
 
 export class MemoryStore implements Store {
   readonly kind = "memory-demo";
-  readonly url = null;
   private data: Data = {
-    members: [],
+    users: [],
     groups: [],
     groupMembers: [],
     expenses: [],

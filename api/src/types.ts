@@ -23,16 +23,21 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-export type Member = {
+/** A row of the Users tab. Never send this to the app as it is: see `profileOf` and `publicProfile`. */
+export type User = {
   id: string;
+  username: string;
   name: string;
   upiId: string;
   phone: string;
   email: string;
+  passwordHash: string;
+  /** Sessions started before this moment are no longer valid. */
+  passwordChangedAt: string;
   createdAt: string;
 };
 
-export type Group = { id: string; name: string; description: string; createdAt: string };
+export type Group = { id: string; name: string; description: string; createdBy: string; createdAt: string };
 
 export type Membership = { id: string; groupId: string; memberId: string; createdAt: string };
 
@@ -88,7 +93,7 @@ export type Budget = {
 };
 
 export type Tables = {
-  members: Member;
+  users: User;
   groups: Group;
   groupMembers: Membership;
   expenses: Expense;

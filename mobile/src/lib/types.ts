@@ -6,7 +6,15 @@ export type Category = (typeof CATEGORIES)[number];
 export type PaymentMethod = "UPI" | "CARD" | "CASH" | "OTHER";
 export type SplitType = "EQUAL" | "EXACT" | "PERCENT" | "SHARES";
 
-export type Member = { id: string; name: string; upiId: string; phone: string; email: string };
+export type Profile = { id: string; username: string; name: string; upiId: string; phone: string; email: string };
+export type Person = { id: string; username: string; name: string };
+export type Member = Person & { upiId: string };
+
+/** `net` is positive when they owe you. */
+export type Balance = Person & {
+  net: number; upiLink: string | null; upiId: string; groups: { groupId: string; name: string; net: number }[];
+};
+export type Balances = { owe: number; owed: number; people: Balance[] };
 
 export type GroupListItem = { id: string; name: string; description: string; memberIds: string[]; total: number; myNet: number };
 
@@ -25,7 +33,7 @@ export type Settlement = {
 };
 
 export type GroupBundle = {
-  id: string; name: string; description: string; total: number; members: Member[];
+  id: string; name: string; description: string; createdBy: string; total: number; members: Member[];
   balances: { memberId: string; net: number }[];
   settleUps: SettleUp[]; expenses: GroupExpense[]; settlements: Settlement[];
 };

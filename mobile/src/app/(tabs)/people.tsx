@@ -1,40 +1,39 @@
 import { router } from "expo-router";
-import { Button, Empty, Loading, Pad, Row, Screen, Section, T, TextButton } from "../../components/ui";
-import { useMe } from "../../lib/me";
-import type { Member } from "../../lib/types";
+import { View } from "react-native";
+import { Empty, Loading, Pad, Row, Screen, Section, T } from "../../components/ui";
+import { plural, rupees } from "../../lib/format";
+import type { Balances } from "../../lib/types";
 import { useLoad } from "../../lib/useLoad";
 
 export default function People() {
-  const { id, setId } = useMe();
-  const { data, error, reload } = useLoad<Member[]>("/members");
-  const me = data?.find((m) => m.id === id);
-  const others = data?.filter((m) => m.id !== id) ?? [];
-  const open = (m: Member) => router.push(`/person?id=${m.id}`);
-
+  const { data, error, reload } = useLoad<Balances>("/me/balances");
   return (
     <Screen top onRefresh={reload}>
       <Pad gap={16}>
         <T size="title" accessibilityRole="header">People</T>
-        <Button label="Add person" kind="secondary" onPress={() => router.push("/person")} />
+        {data && data.people.length > 0 && (
+          <View style={{ flexDirection: "row", gap: 40 }}>
+            <View><T size="small" tone="soft">You are owed</T><T size="title" tone={data.owed ? "accent" : "ink"}>{rupees(data.owed)}</T></View>
+            <View><T size="small" tone="soft">You owe</T><T size="title" tone={data.owe ? "owe" : "ink"}>{rupees(data.owe)}</T></View>
+          </View>
+        )}
       </Pad>
       {!data ? (
         <Loading error={error} onRetry={reload} />
       ) : (
-        <>
-          <Section title="You" action={<TextButton label="Switch person" onPress={() => setId(null)} />}>
-            {me ? (
-              <Row title={me.name} detail={me.upiId || "Add your UPI ID so others can pay you"} onPress={() => open(me)} last />
-            ) : (
-              <Empty text="Your name was removed. Switch person to continue." />
-            )}
-          </Section>
-          <Section title="Everyone else">
-            {others.length === 0 && <Empty text="Add the people you share bills with." />}
-            {others.map((m, i) => (
-              <Row key={m.id} title={m.name} detail={m.upiId || "No UPI ID"} onPress={() => open(m)} last={i === others.length - 1} />
-            ))}
-          </Section>
-        </>
+        <Section>
+          {data.people.length === 0 && <Empty text="People you split bills with appear here, each with one balance across all your groups." />}
+          {data.people.map((p, i) => (
+            <Row
+              key={p.id} title={p.name} last={i === data.people.length - 1}
+              detail={p.groups.length > 1 ? `Across ${plural(p.groups.length, "group")}` : p.username ? `@${p.username}` : undefined}
+              value={p.net === 0 ? (p.groups.length ? "Evens out" : "Settled") : rupees(Math.abs(p.net))}
+              valueDetail={p.net === 0 ? undefined : p.net > 0 ? "owes you" : "you owe"}
+              valueTone={p.net === 0 ? undefined : p.net > 0 ? "accent" : "owe"}
+              onPress={() => router.push(`/settle/${p.id}`)}
+            />
+          ))}
+        </Section>
       )}
     </Screen>
   );

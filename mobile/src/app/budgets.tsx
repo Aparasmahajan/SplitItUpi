@@ -4,15 +4,13 @@ import { View } from "react-native";
 import { Button, ErrorText, Input, Loading, Pad, s, Screen, Section, T } from "../components/ui";
 import { api, messageOf } from "../lib/api";
 import { toAmount } from "../lib/format";
-import { useMyId } from "../lib/me";
 import { CATEGORIES, type Category } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 
 type Budget = { category: Category; limit: number };
 
 export default function Budgets() {
-  const me = useMyId();
-  const { data, error, reload } = useLoad<Budget[]>(`/members/${me}/budgets`);
+  const { data, error, reload } = useLoad<Budget[]>(`/me/budgets`);
   const [edits, setEdits] = useState<Partial<Record<Category, string>>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -30,7 +28,7 @@ export default function Budgets() {
     }
     setBusy(true);
     try {
-      await api("PUT", `/members/${me}/budgets`, { budgets });
+      await api("PUT", `/me/budgets`, { budgets });
       router.back();
     } catch (e) {
       setProblem(messageOf(e));

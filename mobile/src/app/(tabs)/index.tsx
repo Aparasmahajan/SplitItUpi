@@ -5,7 +5,6 @@ import { Bar, MonthColumns } from "../../components/charts";
 import { MonthSwitch } from "../../components/pickers";
 import { Button, Empty, Loading, Notice, Pad, Row, Screen, Section, T, TextButton } from "../../components/ui";
 import { addMonths, monthName, plural, roundRupees, thisMonth } from "../../lib/format";
-import { useMyId } from "../../lib/me";
 import type { Dashboard } from "../../lib/types";
 import { useLoad } from "../../lib/useLoad";
 
@@ -22,9 +21,8 @@ const budgetText = (amount: number, limit: number) =>
   amount > limit ? `${roundRupees(amount - limit)} over budget` : `${roundRupees(limit - amount)} left of ${roundRupees(limit)}`;
 
 export default function Spending() {
-  const me = useMyId();
   const [month, setMonth] = useState(thisMonth);
-  const { data, error, reload } = useLoad<Dashboard>(`/members/${me}/dashboard?month=${month}`);
+  const { data, error, reload } = useLoad<Dashboard>(`/me/dashboard?month=${month}`);
 
   const scale = data ? Math.max(...data.categories.flatMap((c) => [c.amount, c.limit ?? 0]), 1) : 1;
   return (

@@ -2,13 +2,14 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, View } from "react-native";
 import { CategorySheet, DateField } from "../../../components/pickers";
+import { UserSearch } from "../../../components/UserSearch";
 import {
-  Button, CheckRow, Choices, ErrorText, Field, Input, Loading, Pad, Picker, Row, s, Screen, Section, Sheet, T,
+  Button, CheckRow, Choices, ErrorText, Field, Input, Loading, Pad, Picker, Row, s, Screen, Section, Sheet, T, TextButton,
 } from "../../../components/ui";
 import { api, messageOf } from "../../../lib/api";
 import { rupees, today, toAmount } from "../../../lib/format";
 import { useMyId } from "../../../lib/me";
-import type { Category, GroupBundle, GroupExpense, SplitType } from "../../../lib/types";
+import type { Category, GroupBundle, GroupExpense, Person, SplitType } from "../../../lib/types";
 import { useLoad } from "../../../lib/useLoad";
 
 const SPLITS: { value: SplitType; label: string }[] = [
@@ -39,14 +40,16 @@ function ExpenseForm({ group, expense }: { group: GroupBundle; expense?: GroupEx
   const [values, setValues] = useState<Record<string, string>>(
     Object.fromEntries((expense?.participants ?? []).map((p) => [p.memberId, String(p.value ?? "")])),
   );
-  const [sheet, setSheet] = useState<"payer" | "category" | null>(null);
+  const [sheet, setSheet] = useState<"payer" | "category" | "add" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // People who left the group stay visible on expenses they were part of.
   const gone = [...new Set([...(expense?.participants.map((p) => p.memberId) ?? []), expense?.paidBy ?? me])]
     .filter((x) => !group.members.some((m) => m.id === x));
-  const people = [...group.members, ...gone.map((x) => ({ id: x, name: "Someone who left" }))];
+  const [added, setAdded] = useState<Person[]>([]);
+  const joined = [...group.members, ...added.filter((p) => !group.members.some((m) => m.id === p.id))];
+  const people = [...joined, ...gone.map((x) => ({ id: x, name: "Someone who left" }))];
   const nameOf = (x: string) => (x === me ? "You" : (people.find((p) => p.id === x)?.name ?? ""));
 
   const total = toAmount(amount) ?? 0;
@@ -60,6 +63,20 @@ function ExpenseForm({ group, expense }: { group: GroupBundle; expense?: GroupEx
         : left === 0
           ? "Adds up."
           : `${split === "EXACT" ? rupees(Math.abs(left)) : `${Math.abs(left)}%`} ${left > 0 ? "left to split" : "too much"}`;
+
+  /** Anyone found by search joins the group, so they can see this expense and their balance. */
+  const addPerson = async (p: Person) => {
+    if (people.some((x) => x.id === p.id)) return setSheet(null);
+    setSheet(null);
+    setError(null);
+    try {
+      await api("POST", `/groups/${group.id}/members`, { memberIds: [p.id] });
+      setAdded((all) => [...all, p]);
+      setIncluded((all) => [...all, p.id]);
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
 
   const save = async () => {
     const participants =
@@ -119,6 +136,9 @@ function ExpenseForm({ group, expense }: { group: GroupBundle; expense?: GroupEx
               </View>
             ),
           )}
+          <View style={{ alignItems: "flex-start", marginTop: 16 }}>
+            <TextButton label="Add someone to this split" onPress={() => setSheet("add")} />
+          </View>
         </View>
       </Pad>
       {expense && (
@@ -126,6 +146,11 @@ function ExpenseForm({ group, expense }: { group: GroupBundle; expense?: GroupEx
       )}
       <Sheet title="Paid by" open={sheet === "payer"} onClose={() => setSheet(null)}>
         {people.map((p) => <Row key={p.id} title={nameOf(p.id)} onPress={() => { setPaidBy(p.id); setSheet(null); }} />)}
+      </Sheet>
+      <Sheet title="Add someone" open={sheet === "add"} onClose={() => setSheet(null)}>
+        <Pad gap={8}>
+          <UserSearch label={`They also join ${group.name}`} chosen={people.map((p) => p.id)} onPick={(p) => void addPerson(p)} />
+        </Pad>
       </Sheet>
       <CategorySheet open={sheet === "category"} onClose={() => setSheet(null)} onPick={setCategory} />
     </Screen>

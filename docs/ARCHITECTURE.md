@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-mobile/ (Expo) ── HTTPS + x-app-key ──> api/ (Next.js on Vercel) ──> Google Sheet
+mobile/ (Expo) ── HTTPS + login token ──> api/ (Next.js on Vercel) ──> Google Sheet
    └─ slip photo → text → draft bill, all on the phone
 ```
 
@@ -9,9 +9,10 @@ mobile/ (Expo) ── HTTPS + x-app-key ──> api/ (Next.js on Vercel) ──>
 
 | Path | What it does |
 |---|---|
-| `src/routes.ts` | Every endpoint in one table, the app key check, error responses |
+| `src/routes.ts` | Every endpoint in one table, the login check, error responses |
 | `src/input.ts` | Validation and the messages people see |
-| `src/services/` | People, groups, spending: load rows, apply rules, save |
+| `src/auth.ts` | Passwords, login tokens, limits on guessing |
+| `src/services/` | Accounts, groups, settling up, spending: load rows, apply rules, save |
 | `src/domain/` | Rules with no I/O: splitting, balances, categories, checks, dashboard |
 | `src/store/` | `Store` interface with an in-memory and a Google Sheets version |
 
@@ -53,10 +54,25 @@ offline and the photo is never uploaded. ML Kit returns lines with positions. `p
 If the items still don't match the total, the app shows the difference before saving. Slip photos are kept on
 the phone that took them and don't sync.
 
-## Security limits
+## Accounts
 
-- There is no login. Everyone with the app key can read and change everything, **including other people's
-  personal expenses**, and "Who are you?" is a choice, not a check.
-- The app key is inside the installed app, so someone determined can extract it.
+- **Passwords** are stored as salted scrypt hashes in the `Users` tab. Tokens are signed with `AUTH_SECRET` and last
+  90 days; the phone keeps its token in encrypted storage.
+- **Every query starts from the logged-in user.** Personal bills and budgets are filtered by `memberId`, and a
+  group is only opened for its members. Other people's records answer "not found".
+- **Visible to others:** any logged-in user can find your username and name. People in your groups also see your
+  UPI ID. Phone and email are only shown to you.
+- **Settling with one person** adds up what the settle-up plans of your shared groups say between the two of you,
+  then records one payment per group, so each group's history stays right.
+- One request reads all tabs once. Google allows about 60 reads a minute per service account, so this suits
+  friends and small groups, not thousands of people. For more, write another `Store` for a real database.
 
-That suits a household or a group of friends. Add real sign-in before giving the app to strangers.
+## Limits
+
+- Anyone who can open the Google Sheet can read everyone's data. Share it only with the service account.
+- There is no "forgot password" email. Run `node api/scripts/hash-password.mjs` and paste the hash into the
+  person's `passwordHash` cell.
+- Anyone can add you to a group by username. You can leave a group while your balance in it is zero.
+- Limits on wrong passwords are counted per server instance, so they slow guessing down but are not exact.
+- A sheet has no transactions: two people settling the same balance at the same instant could both be recorded.
+  Undo the extra payment in the group.

@@ -35,7 +35,7 @@ npx expo start         # scan the QR with Expo Go (same Wi-Fi). The app finds th
 npx expo run:android                                      # needs Android Studio and a phone or emulator
 npx eas-cli@latest build -p android --profile preview     # or build an APK in the cloud (free Expo account)
 ```
-For the cloud build, first add `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_APP_KEY` to the Expo project's
+For the cloud build, first add `EXPO_PUBLIC_API_URL` to the Expo project's
 environment variables, because `.env` is not uploaded.
 
 ## Connect the real Google Sheet
@@ -46,36 +46,39 @@ deploy to Vercel → `mobile/.env`. The API creates the sheet tabs itself.
 
 ## API
 
-Base URL `https://<project>.vercel.app/api`. Every request needs the header `x-app-key: <SPLITIT_APP_KEY>`.
-Errors look like `{ "error": "message" }`.
+Base URL `https://<project>.vercel.app/api`. Sign up or log in to get a `token`, then send it with every
+request as `Authorization: Bearer <token>`. Errors look like `{ "error": "message" }`. You only ever get your
+own data and the groups you are in; anything else answers 404.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/health` | status, storage (`google-sheets` / `memory-demo`), sheet link |
-| GET, POST | `/members` | list / add person (`name`, `upiId`, `phone`, `email`) |
-| GET, PATCH, DELETE | `/members/:id` | read / edit / delete person |
-| GET | `/members/:id/summary` | total owe / owed, per group, pending settle-ups |
-| GET, POST | `/groups` (`?memberId=`) | list (with `myNet`) / create (`name`, `description`, `memberIds`) |
-| GET, PATCH, DELETE | `/groups/:id` | detail with `balances` + `settleUps` (UPI links) / rename / delete |
+| GET | `/health` | status and storage (`google-sheets` / `memory-demo`), no login needed |
+| POST | `/auth/signup` | `username`, `password`, `name`, `upiId?` → `token`, `user` |
+| POST | `/auth/login` | `username`, `password` → `token`, `user` |
+| GET, PATCH | `/me` | your profile (`name`, `upiId`, `phone`, `email`) |
+| PUT | `/me/password` | `currentPassword`, `newPassword`; logs out other phones |
+| POST | `/me/close` | delete your account (`password`), once you are settled everywhere |
+| GET | `/users?search=` | find people by username or name (at least 2 letters) |
+| GET | `/me/balances` | everyone you share a group with, one combined balance each |
+| GET | `/me/balances/:userId` | one person: net, UPI link, per-group parts |
+| POST | `/me/balances/:userId/settle` | final settlement across all shared groups (`amount` as shown, `method`, `reference`) |
+| GET, POST | `/groups` | list yours (with `myNet`) / create (`name`, `description`, `memberIds`) |
+| GET, PATCH, DELETE | `/groups/:id` | detail with `balances` + `settleUps` (UPI links) / rename / delete (creator only) |
 | GET | `/groups/:id/bundle` | detail + expenses + payments in one call |
 | POST | `/groups/:id/members` | add `memberIds` |
-| DELETE | `/groups/:id/members/:memberId` | remove (only when settled) |
+| DELETE | `/groups/:id/members/:userId` | remove or leave (only when settled) |
 | GET, POST | `/groups/:id/expenses` | list / add (`description`, `amount`, `paidBy`, `splitType`, `participants[{memberId, value?}]`) |
 | GET, PUT, DELETE | `/expenses/:id` | read / replace / delete |
 | GET, POST | `/groups/:id/settlements` | list / record payment (`fromMember`, `toMember`, `amount`, `method` UPI\|CASH\|OTHER, `reference`) |
-| DELETE | `/settlements/:id` | undo a payment |
-| GET, POST | `/members/:id/spends` (`?month=YYYY-MM`) | list / add personal bill (`merchant`, `date`, `method` UPI\|CARD\|CASH\|OTHER, `note`, `items[{name, amount, category?}]`) |
-| POST | `/members/:id/spends/check` | suggested categories and warnings for a draft, saves nothing |
+| DELETE | `/settlements/:id` | undo a payment you were part of |
+| GET, POST | `/me/spends` (`?month=YYYY-MM`) | list / add personal bill (`merchant`, `date`, `method` UPI\|CARD\|CASH\|OTHER, `note`, `items[{name, amount, category?}]`) |
+| POST | `/me/spends/check` | suggested categories and warnings for a draft, saves nothing |
 | GET, PUT, DELETE | `/spends/:id` | read / replace / delete a bill |
-| GET | `/members/:id/dashboard` (`?month=`) | totals, categories, items, trend, summary, checks |
-| GET | `/members/:id/group-shares` (`?month=`) | this person's part of each group expense |
-| GET, PUT | `/members/:id/budgets` | read / replace monthly limits (`budgets[{category, limit}]`) |
-| POST | `/admin/seed` | add sample data to an empty sheet |
+| GET | `/me/dashboard` (`?month=`) | totals, categories, items, trend, summary, checks |
+| GET | `/me/group-shares` (`?month=`) | your part of each group expense |
+| GET, PUT | `/me/budgets` | read / replace monthly limits (`budgets[{category, limit}]`) |
 
-Example:
-```bash
-curl https://<project>.vercel.app/api/groups -H "x-app-key: $KEY"
-```
+With no Google Sheet connected, the API has demo users `asha`, `kabir`, `meera` and `dev`, password `demo1234`.
 
 ## Tests
 
@@ -89,6 +92,6 @@ cd mobile && npx tsc --noEmit
 ## Notes on UPI
 * Uses the standard NPCI link `upi://pay?pa=…&pn=…&am=…&cu=INR&tn=…`.
 * The app can't verify that a payment succeeded. When you return from the UPI app it asks, and you can add the UTR.
-* Some UPI apps restrict links that carry an amount. If so, copy the UPI ID, pay manually, then tap "Record UPI payment".
+* Some UPI apps restrict links that carry an amount. If so, copy the UPI ID, pay manually, then record the payment.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.

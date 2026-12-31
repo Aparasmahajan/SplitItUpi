@@ -1,26 +1,28 @@
 import { addDays, addMonths, today } from "./domain/dates";
-import { conflict } from "./errors";
+import { hashPassword } from "./auth";
 import type { Store } from "./store/store";
 import type { Category, Expense, PaymentMethod, Spend } from "./types";
 
 type Line = [name: string, amount: number, category: Category];
 
-/** Sample data ending today, so the dashboard always has a current month. */
-export async function seed(store: Store): Promise<void> {
-  const { members } = await store.read("members");
-  if (members.length) throw conflict("Sample data can only be added to an empty sheet");
+export const DEMO_PASSWORD = "demo1234";
 
+/** Sample data for the in-memory demo, ending today so the dashboard has a current month. */
+export async function seed(store: Store): Promise<void> {
   const now = new Date().toISOString();
   const end = today();
-  const person = (name: string, upiId: string) => ({
-    id: crypto.randomUUID(), name, upiId, phone: "", email: "", createdAt: now,
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  const person = (username: string, name: string) => ({
+    id: crypto.randomUUID(), username, name, upiId: `${username}@example`, phone: "", email: "",
+    passwordHash, passwordChangedAt: now, createdAt: now,
   });
-  const asha = person("Asha Rao", "asha@example");
-  const kabir = person("Kabir Shah", "kabir@example");
-  const meera = person("Meera Nair", "meera@example");
-  await store.insert("members", [asha, kabir, meera]);
+  const asha = person("asha", "Asha Rao");
+  const kabir = person("kabir", "Kabir Shah");
+  const meera = person("meera", "Meera Nair");
+  const dev = person("dev", "Dev Patel"); // in no group, to try out search
+  await store.insert("users", [asha, kabir, meera, dev]);
 
-  const flat = { id: crypto.randomUUID(), name: "Flat 302", description: "Shared bills", createdAt: now };
+  const flat = { id: crypto.randomUUID(), name: "Flat 302", description: "Shared bills", createdBy: asha.id, createdAt: now };
   await store.insert("groups", [flat]);
   const everyone = [asha, kabir, meera];
   await store.insert(

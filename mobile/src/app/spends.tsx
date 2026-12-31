@@ -1,7 +1,6 @@
 import { type Href, router, useLocalSearchParams } from "expo-router";
 import { Empty, Loading, Pad, Row, Screen, Section, T } from "../components/ui";
 import { dayTitle, monthTitle, rupees, thisMonth } from "../lib/format";
-import { useMyId } from "../lib/me";
 import type { GroupShare, Spend } from "../lib/types";
 import { useLoad } from "../lib/useLoad";
 
@@ -10,10 +9,9 @@ const round = (n: number) => Math.round(n * 100) / 100;
 
 /** Personal bills and shares of group expenses together, so the total matches the dashboard. */
 export default function Spends() {
-  const me = useMyId();
   const { month = thisMonth(), category } = useLocalSearchParams<{ month?: string; category?: string }>();
-  const spends = useLoad<Spend[]>(`/members/${me}/spends?month=${month}`);
-  const shares = useLoad<GroupShare[]>(`/members/${me}/group-shares?month=${month}`);
+  const spends = useLoad<Spend[]>(`/me/spends?month=${month}`);
+  const shares = useLoad<GroupShare[]>(`/me/group-shares?month=${month}`);
   const reload = () => Promise.all([spends.reload(), shares.reload()]);
   if (!spends.data || !shares.data) {
     return <Screen><Loading error={spends.error ?? shares.error} onRetry={reload} /></Screen>;

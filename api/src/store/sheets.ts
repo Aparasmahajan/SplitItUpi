@@ -6,13 +6,16 @@ type Kind = "text" | "number" | "json";
 type Cell = string | number | boolean | null;
 
 const SCHEMA: { [K in TableName]: { tab: string; columns: Record<keyof Tables[K], Kind> } } = {
-  members: {
-    tab: "Members",
-    columns: { id: "text", name: "text", upiId: "text", phone: "text", email: "text", createdAt: "text" },
+  users: {
+    tab: "Users",
+    columns: {
+      id: "text", username: "text", name: "text", upiId: "text", phone: "text", email: "text",
+      passwordHash: "text", passwordChangedAt: "text", createdAt: "text",
+    },
   },
   groups: {
     tab: "Groups",
-    columns: { id: "text", name: "text", description: "text", createdAt: "text" },
+    columns: { id: "text", name: "text", description: "text", createdBy: "text", createdAt: "text" },
   },
   groupMembers: {
     tab: "GroupMembers",
@@ -61,18 +64,16 @@ type Options = {
   sheetId: string;
   getToken: () => Promise<string>;
   fetch?: typeof fetch;
+  retryAfterMs?: number[];
 };
 
 export class SheetsStore implements Store {
   readonly kind = "google-sheets";
-  readonly url: string;
   /** Header row of each tab. Columns are found by name, so they can be reordered in the sheet. */
   private headers = new Map<TableName, string[]>();
   private ready: Promise<void> | null = null;
 
-  constructor(private options: Options) {
-    this.url = `https://docs.google.com/spreadsheets/d/${options.sheetId}/edit`;
-  }
+  constructor(private options: Options) {}
 
   async read<T extends TableName>(...tables: T[]) {
     await this.prepare();
@@ -194,15 +195,23 @@ export class SheetsStore implements Store {
 
   private async call<R = unknown>(path: string, body?: unknown): Promise<R> {
     const url = `https://sheets.googleapis.com/v4/spreadsheets/${this.options.sheetId}${path}`;
-    const response = await (this.options.fetch ?? fetch)(url, {
-      method: body ? "POST" : "GET",
-      headers: {
-        authorization: `Bearer ${await this.options.getToken()}`,
-        "content-type": "application/json",
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(15_000),
-    });
+    const send = async () =>
+      (this.options.fetch ?? fetch)(url, {
+        method: body ? "POST" : "GET",
+        headers: {
+          authorization: `Bearer ${await this.options.getToken()}`,
+          "content-type": "application/json",
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(15_000),
+      });
+    let response = await send();
+    // Google refuses the call outright when the per-minute quota is used up, so repeating it is safe.
+    for (const wait of this.options.retryAfterMs ?? [1000, 3000]) {
+      if (response.status !== 429) break;
+      await new Promise((done) => setTimeout(done, wait));
+      response = await send();
+    }
     if (response.ok) return (await response.json()) as R;
 
     console.error("[sheets]", response.status, await response.text());

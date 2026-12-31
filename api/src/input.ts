@@ -35,17 +35,35 @@ const phone = z
   .trim()
   .refine((v) => v === "" || /^\+?[\d\s-]{7,16}$/.test(v), "That phone number doesn't look right");
 
-export const memberInput = z.object({
-  name: text("Name", 60),
-  upiId: upiId.default(""),
-  phone: phone.default(""),
-  email: email.default(""),
+const username = z
+  .string("Choose a username")
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/, "Use 3 to 20 letters, numbers, dots or underscores for the username");
+const password = z
+  .string("Choose a password")
+  .min(8, "Use at least 8 characters for the password")
+  .max(200, "That password is too long");
+
+export const signupInput = z.object({ username, password, name: text("Name", 60), upiId: upiId.default("") });
+export const loginInput = z.object({
+  username: z.string("Enter your username").trim().toLowerCase().min(1, "Enter your username").max(60),
+  password: z.string("Enter your password").min(1, "Enter your password").max(200),
 });
-export const memberPatch = z.object({
+export const profilePatch = z.object({
   name: text("Name", 60).optional(),
   upiId: upiId.optional(),
   phone: phone.optional(),
   email: email.optional(),
+});
+export const passwordInput = z.object({ currentPassword: z.string().max(200), newPassword: password });
+export const closeAccountInput = z.object({ password: z.string("Enter your password").max(200) });
+
+export const settleInput = z.object({
+  /** What the person saw on screen, so a balance that changed meanwhile is not settled by mistake. */
+  amount: rupees.refine((n) => n >= 0, "The amount can't be negative"),
+  method: z.enum(SETTLEMENT_METHODS, "Unknown payment method").default("UPI"),
+  reference: optionalText("Reference", 60),
 });
 
 const memberIds = z.array(z.string().min(1)).max(100);

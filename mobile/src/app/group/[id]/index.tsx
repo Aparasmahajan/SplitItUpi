@@ -46,16 +46,8 @@ export default function Group() {
       </Pad>
 
       {data.settleUps.length > 0 && (
-        <Section title="Settle up">
-          {data.settleUps.map((t, i) => (
-            <Row
-              key={`${t.from}${t.to}`} title={`${nameOf(t.from)} ${t.from === me ? "pay" : "pays"} ${t.to === me ? "you" : t.toName}`}
-              value={rupees(t.amount)} valueTone={t.from === me ? "owe" : t.to === me ? "accent" : undefined}
-              detail={t.from === me ? "Tap to pay" : t.to === me ? "Tap to request or record" : "Tap to record"}
-              last={i === data.settleUps.length - 1}
-              onPress={() => router.push(`/group/${id}/pay?from=${t.from}&to=${t.to}`)}
-            />
-          ))}
+        <Section>
+          <Pad><Button label="Settle up" kind="secondary" onPress={() => router.push(`/group/${id}/settle`)} /></Pad>
         </Section>
       )}
 
@@ -80,7 +72,8 @@ export default function Group() {
             <Row
               key={p.id} title={`${nameOf(p.fromMember)} paid ${p.toMember === me ? "you" : nameOf(p.toMember)}`}
               detail={[p.method === "UPI" ? "UPI" : p.method === "CASH" ? "Cash" : "Other", dayTitle(p.date), p.reference].filter(Boolean).join(", ")}
-              value={rupees(p.amount)} last={i === data.settlements.length - 1} onPress={() => undo(p)}
+              value={rupees(p.amount)} last={i === data.settlements.length - 1}
+              onPress={p.fromMember === me || p.toMember === me ? () => undo(p) : undefined}
             />
           ))}
         </Section>
@@ -95,9 +88,11 @@ export default function Group() {
           />
         ))}
       </Section>
-      <Section>
-        <Pad><TextButton label="Delete group" tone="owe" onPress={removeGroup} /></Pad>
-      </Section>
+      {data.createdBy === me && (
+        <Section>
+          <Pad><TextButton label="Delete group" tone="owe" onPress={removeGroup} /></Pad>
+        </Section>
+      )}
     </Screen>
   );
 }

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Image, Platform, Pressable, View } from "react-native";
 import { api, messageOf } from "../lib/api";
 import { rupees, today, toAmount } from "../lib/format";
-import { useMyId } from "../lib/me";
 import { parseQuickText } from "../lib/quickText";
 import { useColors } from "../lib/theme";
 import type { Category, CheckResult, PaymentMethod, Spend, SpendInput } from "../lib/types";
@@ -29,7 +28,6 @@ const METHODS: { value: PaymentMethod; label: string }[] = [
 ];
 
 export function SpendForm({ spend, startWithScan }: { spend?: Spend; startWithScan?: boolean }) {
-  const me = useMyId();
   const c = useColors();
   const [lines, setLines] = useState<Line[]>(() =>
     spend ? spend.items.map((i) => line(i.name, i.amount, i.category, true)) : [line()],
@@ -73,7 +71,7 @@ export function SpendForm({ spend, startWithScan }: { spend?: Spend; startWithSc
       setChecks([]);
       return [];
     }
-    const result = await api<CheckResult>("POST", `/members/${me}/spends/check`, JSON.parse(draft));
+    const result = await api<CheckResult>("POST", `/me/spends/check`, JSON.parse(draft));
     checkedDraft.current = draft;
     setChecks(result.checks);
     setLines((all) =>
@@ -83,7 +81,7 @@ export function SpendForm({ spend, startWithScan }: { spend?: Spend; startWithSc
       }),
     );
     return result.checks;
-  }, [draft, me]);
+  }, [draft]);
 
   useEffect(() => {
     if (draft === checkedDraft.current) return;
@@ -165,7 +163,7 @@ export function SpendForm({ spend, startWithScan }: { spend?: Spend; startWithSc
           category: l.chosen || l.category !== "Other" ? l.category : undefined,
         })),
       };
-      const saved = await (spend ? api<Spend>("PUT", `/spends/${spend.id}`, input) : api<Spend>("POST", `/members/${me}/spends`, input));
+      const saved = await (spend ? api<Spend>("PUT", `/spends/${spend.id}`, input) : api<Spend>("POST", `/me/spends`, input));
       if (slip?.isNew) {
         await keepSlip(slip.uri, saved.id).catch(() => {
           Alert.alert("Expense saved", "The slip photo couldn't be kept on this phone.");
